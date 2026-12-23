@@ -502,6 +502,25 @@ def process_message(msg: dict[str, Any], contacts: list[dict[str, Any]]) -> None
 # Webhook server
 # ---------------------------------------------------------------------------
 
+PRIVACY_HTML = """<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<title>سياسة الخصوصية — Ahmed Download Bot</title></head><body>
+<h1>سياسة الخصوصية</h1>
+<p>Ahmed Download Bot بوت واتساب يساعد المستخدم على تحميل محتوى عام
+يملك حق استخدامه، والاطلاع على معلومات عامة عن حسابات تيك توك وإنستغرام.</p>
+<h2>البيانات التي نعالجها</h2>
+<p>نعالج رقم هاتفك ورسائلك إلى البوت فقط للرد عليك وتنفيذ طلبك.
+قد نحفظ سجل طلباتك ومفضلتك داخل قاعدة بيانات البوت لتحسين تجربتك،
+ويمكنك طلب حذفها بمراسلة مالك البوت.</p>
+<h2>المشاركة</h2>
+<p>لا نبيع بياناتك ولا نشاركها مع أطراف ثالثة لأغراض تسويقية.
+تتم معالجة الرسائل عبر منصة WhatsApp Business من Meta وفق سياساتها.</p>
+<h2>التواصل</h2>
+<p>لأي سؤال عن الخصوصية أو طلب حذف البيانات، تواصل مع مالك البوت
+عبر الرقم نفسه الذي تراسل منه البوت.</p>
+</body></html>"""
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt: str, *args: Any) -> None:
         print(fmt % args, flush=True)
@@ -510,6 +529,9 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         if parsed.path.rstrip("/") in {"", "/health"}:
             self._reply(200, "ok")
+            return
+        if parsed.path.rstrip("/") == "/privacy":
+            self._reply(200, PRIVACY_HTML, "text/html; charset=utf-8")
             return
         if parsed.path.rstrip("/") == "/webhook":
             qs = urllib.parse.parse_qs(parsed.query)
@@ -549,10 +571,11 @@ class Handler(BaseHTTPRequestHandler):
                     threading.Thread(target=process_message, args=(msg, contacts),
                                      daemon=True).start()
 
-    def _reply(self, code: int, text: str) -> None:
+    def _reply(self, code: int, text: str,
+               content_type: str = "text/plain; charset=utf-8") -> None:
         data = text.encode()
         self.send_response(code)
-        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
