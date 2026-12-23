@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: ahmed-download-bot
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        value: "1609978598856565"
+      - key: WHATSAPP_TOKEN
+        sync: false
+      - key: WHATSAPP_VERIFY_TOKEN
+        generateValue: true
