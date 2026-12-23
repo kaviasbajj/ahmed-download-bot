@@ -148,11 +148,18 @@ def api_post(path: str, payload: dict[str, Any], timeout: int = 60) -> dict[str,
         raise RuntimeError(f"WhatsApp API {exc.code}: {detail}") from exc
 
 
+def recipient_field(to: str) -> dict[str, str]:
+    """رقم هاتف يروح في to، ومعرّف BSUID (مثل IQ.123) يروح في recipient."""
+    if to and not to.lstrip("+").isdigit():
+        return {"recipient": to}
+    return {"to": to}
+
+
 def send_text(to: str, text: str) -> None:
     for i in range(0, max(len(text), 1), 3900):
         api_post(f"{PHONE_NUMBER_ID}/messages", {
             "messaging_product": "whatsapp", "recipient_type": "individual",
-            "to": to, "type": "text",
+            **recipient_field(to), "type": "text",
             "text": {"preview_url": False, "body": text[i:i + 3900]},
         })
 
@@ -161,7 +168,7 @@ def send_buttons(to: str, body: str, buttons: list[tuple[str, str]]) -> None:
     """buttons: [(id, title<=20)] بحد أقصى 3 أزرار."""
     api_post(f"{PHONE_NUMBER_ID}/messages", {
         "messaging_product": "whatsapp", "recipient_type": "individual",
-        "to": to, "type": "interactive",
+        **recipient_field(to), "type": "interactive",
         "interactive": {
             "type": "button",
             "body": {"text": body[:1024]},
@@ -177,7 +184,7 @@ def send_list(to: str, body: str, rows: list[tuple[str, str, str]]) -> None:
     """rows: [(id, title<=24, description<=72)]"""
     api_post(f"{PHONE_NUMBER_ID}/messages", {
         "messaging_product": "whatsapp", "recipient_type": "individual",
-        "to": to, "type": "interactive",
+        **recipient_field(to), "type": "interactive",
         "interactive": {
             "type": "list",
             "body": {"text": body[:1024]},
@@ -235,7 +242,7 @@ def send_media_file(to: str, path: Path, caption: str = "") -> str:
         media["filename"] = path.name
     api_post(f"{PHONE_NUMBER_ID}/messages", {
         "messaging_product": "whatsapp", "recipient_type": "individual",
-        "to": to, "type": kind, kind: media,
+        **recipient_field(to), "type": kind, kind: media,
     })
     return kind
 
@@ -243,7 +250,7 @@ def send_media_file(to: str, path: Path, caption: str = "") -> str:
 def send_image_url(to: str, url: str, caption: str = "") -> None:
     api_post(f"{PHONE_NUMBER_ID}/messages", {
         "messaging_product": "whatsapp", "recipient_type": "individual",
-        "to": to, "type": "image",
+        **recipient_field(to), "type": "image",
         "image": {"link": url, "caption": caption[:1024]},
     })
 
@@ -459,7 +466,7 @@ def handle_text(to: str, text: str) -> None:
 
 
 def process_message(msg: dict[str, Any], contacts: list[dict[str, Any]]) -> None:
-    to = msg.get("from", "")
+    to = msg.get("from") or msg.get("from_user_id") or ""
     msg_id = msg.get("id", "")
     if not to:
         return
